@@ -20,6 +20,7 @@ export const blankGame = () => ({
   roster: [],
   queue: [],
   picked: [],
+  drawHistory: [],
   used: [],
   turn: null
 });
@@ -52,8 +53,22 @@ export function normalizeGame(value) {
     roster: [...roster.values()],
     queue,
     picked,
+
+    drawHistory: Array.isArray(source.drawHistory)
+      ? source.drawHistory.filter(record =>
+          record &&
+          typeof record.picker === "string" &&
+          typeof record.selected === "string" &&
+          typeof record.group === "string"
+        )
+      : [],
+
     used: list(source.used),
-    turn: source.turn && typeof source.turn === "object" ? source.turn : null
+
+    turn:
+      source.turn && typeof source.turn === "object"
+        ? source.turn
+        : null
   };
 }
 
@@ -209,7 +224,22 @@ export async function drawName(name, group) {
 
     game.used.push(pickerKey);
     game.picked.push(selected);
-    game.turn = { id: turnId, uid, group, name: selected, revealAt, nextAt: revealAt + 5000 };
+
+    // Record who picked whom in the same Firebase transaction.
+    game.drawHistory.push({
+      picker: picker.name,
+      selected,
+      group
+    });
+
+    game.turn = {
+      id: turnId,
+      uid,
+      group,
+      name: selected,
+      revealAt,
+      nextAt: revealAt + 5000
+    };
 
     return { output: { turnId } };
   });

@@ -434,14 +434,49 @@ $("sound").onclick = () => {
 };
 
   function renderLists() {
-    for (const [id, values] of [["waitingList", game.queue], ["drawnList", game.picked]]) {
-      $(id).replaceChildren(...(values.length ? values : ["—"]).map(value => {
+    // Existing Remaining and Drawn lists
+    for (const [id, values] of [
+      ["waitingList", game.queue],
+      ["drawnList", game.picked]
+    ]) {
+      const names = values.length ? values : ["—"];
+
+      const items = names.map(value => {
         const item = document.createElement("li");
         const person = findPicker(keyOf(value));
-        item.textContent = person ? value + " · " + groupLabel(person.group) : value;
+
+        item.textContent = person
+          ? value + " · " + groupLabel(person.group)
+          : value;
+
         return item;
-      }));
+      });
+
+      $(id).replaceChildren(...items);
     }
+
+    // New list showing who picked whom
+    const historyItems = game.drawHistory.map(record => {
+      const item = document.createElement("li");
+
+      item.textContent =
+        record.picker +
+        " → " +
+        record.selected +
+        " (" +
+        groupLabel(record.group) +
+        ")";
+
+      return item;
+    });
+
+    if (!historyItems.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "No recorded draws yet.";
+      historyItems.push(empty);
+    }
+
+    $("drawHistoryList").replaceChildren(...historyItems);
   }
 
   $("admin").onclick = () => {

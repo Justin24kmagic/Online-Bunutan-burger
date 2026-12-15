@@ -651,3 +651,26 @@ footer {
 @keyframes flip-pointer {
   to { transform: translate(-50%, 5px); }
 }
+
+.draw-history {
+  margin: 18px 0;
+  padding: 14px;
+  background: #f2e7ca;
+  border: 2px solid var(--ink);
+}
+
+.draw-history h3 {
+  margin-bottom: 8px;
+}
+
+.draw-history ul {
+  margin: 0;
+  padding-left: 20px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.draw-history li {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
