@@ -1,69 +1,423 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Burger Bunutan</title>
 
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <link rel="stylesheet" href="style.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
 </head>
+
 <body>
+  <header>
+    <nav class="wrap">
+      <div class="logo pixel-label">
+        <img id="logo" alt="">
+        Family Christmas Party
+      </div>
 
-<div class="snow"></div>
+      <div class="controls">
+        <button
+          class="small"
+          id="sound"
+          type="button"
+          aria-pressed="true"
+        >
+          ♪ Sound on
+        </button>
 
-<div class="app">
-    <h1>
-    🍔 <span class="highlight">Pamily ith Lab 2025</span><br />
-    Camacho Family Christmas Party!!!
-    </h1>
+        <button
+          class="small"
+          id="admin"
+          type="button"
+        >
+          Admin
+        </button>
+      </div>
+    </nav>
+  </header>
 
-  <div id="adminPanel" class="hidden">
-    <input id="nameInput" placeholder="Add name" />
-    <button onclick="addName()">Add</button>
-    <button onclick="resetBunutan()">Reset</button>
+  <main class="wrap">
+    <div class="hero">
+      <p class="pixel-label">Camacho Family Bunutan</p>
 
-    <h3>Remaining</h3>
-    <ul id="remainingList"></ul>
+      <div class="title-line">
+        <div>
+          <h1>Burger Bunutan</h1>
+          <p>Isang flip. Isang bunot.</p>
+        </div>
 
-    <h3>Picked</h3>
-    <ul id="pickedList"></ul>
-  </div>
+        <div class="numbers" aria-label="Draw totals">
+          <div>
+            <strong id="remaining">0</strong>
+            <small>Names left</small>
+          </div>
 
-  <img
-    id="burger"
-    src="https://cdn-icons-png.flaticon.com/512/3075/3075977.png"
-    onclick="drawName()"
-  />
+          <div>
+            <strong id="picked">0</strong>
+            <small>Drawn</small>
+          </div>
+        </div>
+      </div>
+    </div>
 
-  <h2 id="result">Tap the burger 🍔</h2>
-  
-  <!-- DONE OVERLAY -->
-<div id="doneOverlay" class="hidden overlay">
-  <img src="/Done.jpg" alt="Done" />
-</div>
+    <div class="game">
+      <section
+        class="arcade"
+        id="arcade"
+        aria-label="Burger randomizer"
+      >
+        <div class="strip"></div>
 
-  <!-- WAIT OVERLAY -->
-  <div id="cooldownOverlay" class="hidden overlay">
-    <img src="/Wait.jpg" alt="Wait" />
+        <div class="arcade-head pixel-label" id="stageLabel">
+          Ready to draw?
+        </div>
 
-    <h2 id="overlayResult"></h2>
+        <div class="stage">
+          <button
+            id="burger"
+            class="burger"
+            type="submit"
+            form="entry"
+            aria-label="Flip the burger"
+            disabled
+          >
+            <img id="mascot" alt="">
+          </button>
 
-    <p>Wait lamang mga kapamilya</p>
-    <h2 id="timerText">15</h2>
-  </div>
+          <div
+            class="confetti"
+            id="confetti"
+            aria-hidden="true"
+          ></div>
+        </div>
 
+        <p class="cue" id="cue" aria-live="polite">
+          Piliin muna ang pangalan at category mo.
+        </p>
+      </section>
 
-  <!-- DANCE OVERLAY -->
-  <div id="danceOverlay" class="hidden overlay">
-    <img src="/dance.gif" />
-    <p>You can tap again 🎉</p>
-  </div>
-</div>
+      <section class="panel" aria-label="Player turn">
+        <form id="entry">
+          <h2>Sino ang bubunot?</h2>
 
+          <button
+            class="small choose-picker"
+            id="choosePicker"
+            type="button"
+            disabled
+          >
+            Pick your name
+          </button>
 
+          <p
+            class="muted picker-summary"
+            id="pickerSummary"
+            hidden
+          ></p>
 
+          <div
+            class="flip-guide"
+            id="flipGuide"
+            role="status"
+            hidden
+          >
+            <p>Thank you, you may now flip the burger.</p>
+            <span class="flip-arrow" aria-hidden="true"></span>
+          </div>
 
-<script type="module" src="/src/main.js"></script>
+          <button
+            class="primary"
+            id="flip"
+            type="submit"
+            disabled
+          >
+            Flip the burger
+          </button>
+
+          <p
+            class="message"
+            id="entryMessage"
+            role="status"
+          ></p>
+        </form>
+
+        <section id="scene" hidden>
+          <p id="sceneLabel" class="pixel-label">
+            Bumubunot…
+          </p>
+
+          <h2
+            id="sceneTitle"
+            class="result-title"
+            tabindex="-1"
+          ></h2>
+
+          <p class="muted" id="sceneCopy"></p>
+
+          <div class="reactions" id="reactions">
+            <figure class="reaction">
+              <img id="leftMeme" alt="">
+              <figcaption id="leftCaption"></figcaption>
+            </figure>
+
+            <figure class="reaction">
+              <img id="rightMeme" alt="">
+              <figcaption id="rightCaption"></figcaption>
+            </figure>
+          </div>
+
+          <progress
+            id="progress"
+            max="1"
+            value="0"
+            aria-label="Drawing progress"
+          ></progress>
+
+          <p class="timer" id="timer" hidden></p>
+
+          <img
+            class="finale"
+            id="finale"
+            alt="Pixel burger dancing under confetti"
+            hidden
+          >
+
+          <button
+            class="primary"
+            id="next"
+            type="button"
+            hidden
+          >
+            Next picker →
+          </button>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap">
+    <button class="small" id="help" type="button">
+      How to play
+    </button>
+  </footer>
+
+  <!-- INTRO POPUP -->
+  <dialog
+    class="greeting"
+    id="intro"
+    aria-labelledby="introTitle"
+  >
+    <img id="hello" alt="">
+
+    <h2 id="introTitle">Hi, kapamilya!</h2>
+
+    <p>
+      Piliin ang pangalan at category mo, tapos i-flip ang
+      burger. Isang bunot lang bawat tao!
+    </p>
+
+    <form method="dialog">
+      <button class="primary">Game na!</button>
+    </form>
+  </dialog>
+
+  <!-- NAME AND CATEGORY POPUPS -->
+  <dialog id="pickerDialog" aria-labelledby="pickerQuestion">
+    <div class="dialog-top">
+      <h2 id="pickerQuestion">Who are you?</h2>
+
+      <button
+        class="small"
+        id="pickerClose"
+        type="button"
+        aria-label="Close picker"
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- QUESTION 1: NAME -->
+    <section id="pickerNameStep">
+      <p id="pickerNameHelp">
+        Pick your name from below. If you’re not included,
+        message Justin Bulot.
+      </p>
+
+      <label for="pickerName">Your name</label>
+
+      <select
+        id="pickerName"
+        aria-describedby="pickerNameHelp"
+        autofocus
+      >
+        <option value="">Choose your name</option>
+      </select>
+
+      <button
+        class="primary"
+        id="pickerContinue"
+        type="button"
+      >
+        Continue
+      </button>
+    </section>
+
+    <!-- QUESTION 2: CATEGORY -->
+    <section id="pickerCategoryStep" hidden>
+      <div class="picker-categories">
+        <button
+          class="primary"
+          id="pickerKids"
+          type="button"
+        >
+          Kids
+        </button>
+
+        <button
+          class="primary"
+          id="pickerAdults"
+          type="button"
+        >
+          Adults
+        </button>
+      </div>
+
+      <button
+        class="small picker-back"
+        id="pickerBack"
+        type="button"
+      >
+        Back
+      </button>
+    </section>
+
+    <!-- ALREADY PICKED MESSAGE -->
+    <section id="pickerMessageStep" hidden>
+      <p id="pickerMessage" role="status"></p>
+
+      <button
+        class="primary"
+        id="pickerMessageOk"
+        type="button"
+      >
+        OK
+      </button>
+    </section>
+
+    <p
+      class="message"
+      id="pickerError"
+      role="alert"
+      hidden
+    ></p>
+  </dialog>
+
+  <!-- ADMIN POPUP -->
+  <dialog id="manager" aria-labelledby="adminTitle">
+    <div class="dialog-top">
+      <h2 id="adminTitle">Admin controls</h2>
+
+      <button
+        class="small"
+        id="closeAdmin"
+        type="button"
+        aria-label="Close admin controls"
+      >
+        ✕
+      </button>
+    </div>
+
+    <form id="login">
+      <label for="pin">Admin password</label>
+
+      <input
+        id="pin"
+        type="password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button class="primary">Unlock</button>
+
+      <p
+        class="message"
+        id="loginMessage"
+        role="status"
+      ></p>
+    </form>
+
+    <div id="manage" hidden>
+      <form id="add">
+        <label for="rosterGroup">Category</label>
+
+        <select id="rosterGroup" required>
+          <option value="">Choose a category</option>
+          <option value="kids">Kids</option>
+          <option value="adults">Adults</option>
+        </select>
+
+        <label for="roster">Names, one per line</label>
+
+        <textarea id="roster" required></textarea>
+
+        <p class="muted">
+          To move a name, enter it again with its new category.
+        </p>
+
+        <button class="primary">Save names</button>
+
+        <p
+          class="message"
+          id="adminMessage"
+          role="status"
+        ></p>
+      </form>
+
+      <div class="lists">
+        <div>
+          <h3>Remaining</h3>
+          <ul id="waitingList"></ul>
+        </div>
+
+        <div>
+          <h3>Drawn</h3>
+          <ul id="drawnList"></ul>
+        </div>
+      </div>
+
+      <button
+        class="small"
+        id="resetAsk"
+        type="button"
+      >
+        Reset bunutan
+      </button>
+
+      <div class="confirm" id="resetConfirm" hidden>
+        <p>
+          Clear the draw list, results, and picker history?
+        </p>
+
+        <button
+          class="small"
+          id="resetYes"
+          type="button"
+        >
+          Yes, reset
+        </button>
+
+        <button
+          class="small"
+          id="resetNo"
+          type="button"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

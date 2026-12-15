@@ -1,0 +1,265 @@
+import { auth, db } from "./firebase.js";
+import {
+  onAuthStateChanged, signInAnonymously
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import {
+  onValue, ref, runTransaction
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+const gameRef = ref(db, "burgerBunutanV2");
+export const GROUPS = ["kids", "adults"];
+
+const clean = value => typeof value === "string"
+  ? value.normalize("NFKC").replace(/\s+/g, " ").trim()
+  : "";
+
+export const keyOf = name => clean(name).toLocaleLowerCase("en");
+
+export const blankGame = () => ({
+  schema: 1,
+  roster: [],
+  queue: [],
+  picked: [],
+  used: [],
+  turn: null
+});
+
+export function normalizeGame(value) {
+  const source = value && typeof value === "object" ? value : {};
+  const list = items => Array.isArray(items)
+    ? items.filter(item => typeof item === "string")
+    : [];
+
+  const queue = list(source.queue);
+  const picked = list(source.picked);
+  const roster = new Map();
+
+  for (const item of Array.isArray(source.roster) ? source.roster : []) {
+    const name = clean(item?.name);
+    const group = GROUPS.includes(item?.group) ? item.group : "";
+    if (name) roster.set(keyOf(name), { name, group });
+  }
+
+  // Existing names stay in the roster while the admin assigns their categories.
+  for (const value of [...queue, ...picked]) {
+    const name = clean(value);
+    const key = keyOf(name);
+    if (name && !roster.has(key)) roster.set(key, { name, group: "" });
+  }
+
+  return {
+    ...blankGame(),
+    roster: [...roster.values()],
+    queue,
+    picked,
+    used: list(source.used),
+    turn: source.turn && typeof source.turn === "object" ? source.turn : null
+  };
+}
+
+let lastObserved = null;
+let serverOffset = 0;
+
+export function watchGame(callback, onError) {
+  return onValue(gameRef, snapshot => {
+    lastObserved = snapshot.val();
+    callback(normalizeGame(lastObserved));
+  }, onError);
+}
+
+export function watchConnection(callback) {
+  return onValue(ref(db, ".info/connected"), snapshot => callback(snapshot.val() === true));
+}
+
+export function watchServerOffset(callback) {
+  return onValue(ref(db, ".info/serverTimeOffset"), snapshot => {
+    serverOffset = Number(snapshot.val()) || 0;
+    callback(serverOffset);
+  });
+}
+
+export function watchAuth(callback) {
+  return onAuthStateChanged(auth, callback);
+}
+
+let initialAuthPromise;
+let anonymousSignInPromise;
+
+function waitForInitialAuth() {
+  if (!initialAuthPromise) {
+    initialAuthPromise = new Promise((resolve, reject) => {
+      const unsubscribe = onAuthStateChanged(
+        auth,
+        user => {
+          unsubscribe();
+          resolve(user);
+        },
+        reject
+      );
+    });
+  }
+
+  return initialAuthPromise;
+}
+
+export async function ensurePlayer() {
+  // Wait for Firebase to restore any existing session.
+  await waitForInitialAuth();
+
+  if (auth.currentUser) {
+    return auth.currentUser;
+  }
+
+  // Share one sign-in attempt if multiple actions start together.
+  if (!anonymousSignInPromise) {
+    anonymousSignInPromise = signInAnonymously(auth)
+      .then(result => result.user)
+      .finally(() => {
+        anonymousSignInPromise = null;
+      });
+  }
+
+  return anonymousSignInPromise;
+}
+
+function gameError(message, code = "game-error") {
+  return Object.assign(new Error(message), { code });
+}
+
+async function changeGame(update) {
+  await ensurePlayer();
+
+  const initial = lastObserved;
+  let firstCall = true;
+  let failure;
+  let output;
+
+  const result = await runTransaction(gameRef, value => {
+    // The first callback may receive null before Firebase has the server value.
+    const current = firstCall && value === null && initial !== null ? initial : value;
+    firstCall = false;
+    const game = normalizeGame(current);
+    const attempt = update(game, Date.now() + serverOffset);
+
+    failure = attempt.error;
+    output = attempt.output;
+    return failure ? undefined : game;
+  }, { applyLocally: false });
+
+  if (!result.committed) {
+    throw failure || gameError("The draw could not be updated. Please try again.");
+  }
+
+  lastObserved = result.snapshot.val();
+  return output;
+}
+
+export async function drawName(name, group) {
+  await ensurePlayer();
+
+  const pickerKey = keyOf(name);
+
+  if (!pickerKey) throw gameError("Pick your name from the list.");
+  if (!GROUPS.includes(group)) throw gameError("Choose Kids or Adults.");
+
+  const random = Math.random();
+  const uid = auth.currentUser?.uid;
+  const turnId = globalThis.crypto?.randomUUID?.()
+    ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+
+  return changeGame((game, now) => {
+    const picker = game.roster.find(person => keyOf(person.name) === pickerKey);
+
+    if (!picker) {
+      return { error: gameError("Your name is not on the list. Message Justin Bulot.", "unknown-picker") };
+    }
+
+    if (game.used.includes(pickerKey)) {
+      return { error: gameError("This user already picked", "already-picked") };
+    }
+
+    if (!picker.group) {
+      return { error: gameError("Justin Bulot needs to assign your name to Kids or Adults.", "unassigned-picker") };
+    }
+
+    if (picker.group !== group) {
+      const assigned = picker.group === "kids" ? "Kids" : "Adults";
+      return { error: gameError(`Your assigned group is ${assigned}.`, "wrong-group") };
+    }
+
+    if (game.turn && Number(game.turn.nextAt) > now) {
+      return { error: gameError("Please wait for the current turn to finish.", "turn-active") };
+    }
+
+    const groupNames = new Set(
+      game.roster.filter(person => person.group === group).map(person => keyOf(person.name))
+    );
+
+    const eligible = game.queue
+      .map((candidate, index) => ({ candidate, index }))
+      .filter(({ candidate }) => groupNames.has(keyOf(candidate)));
+
+    if (!eligible.length) {
+      return { error: gameError("There are no names left to draw in this group.", "empty-group") };
+    }
+
+    const { index } = eligible[Math.floor(random * eligible.length)];
+    const [selected] = game.queue.splice(index, 1);
+    const revealAt = now + 2000;
+
+    game.used.push(pickerKey);
+    game.picked.push(selected);
+    game.turn = { id: turnId, uid, group, name: selected, revealAt, nextAt: revealAt + 5000 };
+
+    return { output: { turnId } };
+  });
+}
+
+export async function addNames(values, group) {
+  if (!GROUPS.includes(group)) throw gameError("Choose Kids or Adults for these names.");
+
+  const names = Array.isArray(values) ? values.map(clean).filter(Boolean) : [];
+
+  if (!names.length || names.length > 500 || names.some(name => name.length > 90)) {
+    throw gameError("Enter up to 500 names, each 1 to 90 characters.");
+  }
+
+  return changeGame((game, now) => {
+    if (game.turn && Number(game.turn.nextAt) > now) {
+      return { error: gameError("Wait until the current turn ends.", "turn-active") };
+    }
+
+    const roster = new Map(game.roster.map(person => [keyOf(person.name), person]));
+    const output = { added: 0, reassigned: 0, skipped: 0 };
+
+    for (const name of names) {
+      const key = keyOf(name);
+      const person = roster.get(key);
+
+      if (!person) {
+        roster.set(key, { name, group });
+        game.queue.push(name);
+        output.added++;
+      } else if (person.group !== group) {
+        person.group = group;
+        output.reassigned++;
+      } else {
+        output.skipped++;
+      }
+    }
+
+    game.roster = [...roster.values()];
+    return { output };
+  });
+}
+
+export async function resetGame() {
+  return changeGame((game, now) => {
+    if (game.turn && Number(game.turn.nextAt) > now) {
+      return { error: gameError("Wait until the current turn ends.", "turn-active") };
+    }
+
+    Object.assign(game, blankGame());
+    return { output: { reset: true } };
+  });
+}
