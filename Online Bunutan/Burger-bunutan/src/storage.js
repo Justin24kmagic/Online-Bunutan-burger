@@ -206,19 +206,94 @@ export async function drawName(name, group) {
       return { error: gameError("Please wait for the current turn to finish.", "turn-active") };
     }
 
-    const groupNames = new Set(
-      game.roster.filter(person => person.group === group).map(person => keyOf(person.name))
+    // Get everyone assigned to the selected category.
+    const groupMembers = game.roster.filter(
+      person => person.group === group
     );
 
-    const eligible = game.queue
-      .map((candidate, index) => ({ candidate, index }))
-      .filter(({ candidate }) => groupNames.has(keyOf(candidate)));
+    const groupNames = new Set(
+      groupMembers.map(person => keyOf(person.name))
+    );
 
-    if (!eligible.length) {
-      return { error: gameError("There are no names left to draw in this group.", "empty-group") };
+    // Get the names in this category that have not been drawn.
+    const groupPool = game.queue
+      .map((candidate, index) => ({
+        candidate,
+        index,
+        key: keyOf(candidate)
+      }))
+      .filter(candidate => groupNames.has(candidate.key));
+
+    if (!groupPool.length) {
+      return {
+        error: gameError(
+          "There are no names left to draw in this group.",
+          "empty-group"
+        )
+      };
     }
 
-    const { index } = eligible[Math.floor(random * eligible.length)];
+    // Duplicate recipient names make it impossible to distinguish
+    // participants reliably, so ask the admin to check them.
+    const uniqueNames = new Set(
+      groupPool.map(candidate => candidate.key)
+    );
+
+    if (uniqueNames.size !== groupPool.length) {
+      return {
+        error: gameError(
+          "This group has duplicate recipient names. Please ask the admin to check the list.",
+          "duplicate-recipient"
+        )
+      };
+    }
+
+    // Find the people in this category who still need a turn,
+    // excluding the person who is drawing right now.
+    const futurePickers = groupMembers
+      .map(person => keyOf(person.name))
+      .filter(key =>
+        key !== pickerKey &&
+        !game.used.includes(key)
+      );
+
+    const eligible = groupPool.filter(candidate => {
+      // A person cannot pick their own name.
+      if (candidate.key === pickerKey) {
+        return false;
+      }
+
+      // Check which names would remain after this candidate is picked.
+      const remainingNames = groupPool.filter(
+        other => other.index !== candidate.index
+      );
+
+      if (remainingNames.length < futurePickers.length) {
+        return false;
+      }
+
+      // If only one person will be left to draw, make sure
+      // at least one remaining name is not their own.
+      if (futurePickers.length === 1) {
+        return remainingNames.some(
+          other => other.key !== futurePickers[0]
+        );
+      }
+
+      return true;
+    });
+
+    if (!eligible.length) {
+      return {
+        error: gameError(
+          "No valid draw is available for this group. Please contact Justin Bulot.",
+          "no-valid-draw"
+        )
+      };
+    }
+
+    const { index } =
+      eligible[Math.floor(random * eligible.length)];
     const [selected] = game.queue.splice(index, 1);
     const revealAt = now + 2000;
 
