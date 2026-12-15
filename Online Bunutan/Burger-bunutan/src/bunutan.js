@@ -36,6 +36,24 @@ export function initBunutan() {
   let audio;
   let master;
   let selection = null;
+  // Music.mp3 is in the project root, one folder above src.
+const backgroundMusic = new Audio(
+  new URL("../Music.mp3", import.meta.url).href
+);
+
+backgroundMusic.loop = true;
+backgroundMusic.volume = 0.2;
+
+function startBackgroundMusic() {
+  if (soundOn && backgroundMusic.paused) {
+    backgroundMusic.play().catch(error => {
+      console.warn("Could not play Music.mp3:", error);
+    });
+  }
+}
+
+// Browsers allow audio after the user interacts with the page.
+document.addEventListener("click", startBackgroundMusic);
 
   function chime(pitches, gap = .09) {
     if (!soundOn) return;
@@ -398,12 +416,22 @@ export function initBunutan() {
     $("choosePicker").focus();
   };
 
-  $("sound").onclick = () => {
-    soundOn = !soundOn;
-    if (soundOn) chime([523, 659, 784]);
-    else if (master) master.gain.value = 0;
-    tick();
-  };
+$("sound").onclick = () => {
+  soundOn = !soundOn;
+
+  if (soundOn) {
+    chime([523, 659, 784]);
+    startBackgroundMusic();
+  } else {
+    backgroundMusic.pause();
+
+    if (master) {
+      master.gain.value = 0;
+    }
+  }
+
+  tick();
+};
 
   function renderLists() {
     for (const [id, values] of [["waitingList", game.queue], ["drawnList", game.picked]]) {
