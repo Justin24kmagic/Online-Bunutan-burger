@@ -674,3 +674,29 @@ footer {
   padding: 4px 0;
   overflow-wrap: anywhere;
 }
+
+#waitingList li {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.remove-name {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 4px 8px;
+  color: #fff;
+  background: #a32e22;
+  border: 2px solid var(--ink);
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.remove-name:hover:enabled {
+  background: #7d2119;
+}
+
+.remove-name:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

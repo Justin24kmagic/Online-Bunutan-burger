@@ -1,8 +1,17 @@
 import { createSprites, palette, suspense, celebrations } from "./pixel-art.js";
 import { auth } from "./firebase.js";
 import {
-  blankGame, watchGame, watchConnection, watchServerOffset, watchAuth,
-  ensurePlayer, drawName, addNames, resetGame, keyOf
+  blankGame,
+  watchGame,
+  watchConnection,
+  watchServerOffset,
+  watchAuth,
+  ensurePlayer,
+  drawName,
+  addNames,
+  resetGame,
+  keyOf,
+  removeName
 } from "./storage.js";
 
 export function initBunutan() {
@@ -283,7 +292,7 @@ document.addEventListener("click", startBackgroundMusic);
     const changed = mode !== shown;
     $("entry").hidden = !!turn || waiting;
     $("scene").hidden = !turn && !waiting;
-    $("admin").disabled = globalWait || busy;
+    $("admin").disabled = busy;
     $("arcade").classList.toggle("mixing", mixing);
     $("remaining").textContent = game.queue.length + Number(mixing);
     $("picked").textContent = game.picked.length - Number(mixing);
@@ -433,51 +442,117 @@ $("sound").onclick = () => {
   tick();
 };
 
-  function renderLists() {
-    // Existing Remaining and Drawn lists
-    for (const [id, values] of [
-      ["waitingList", game.queue],
-      ["drawnList", game.picked]
-    ]) {
-      const names = values.length ? values : ["—"];
+async function handleRemove(name, button) {
+  if (!unlocked || busy) return;
 
-      const items = names.map(value => {
-        const item = document.createElement("li");
-        const person = findPicker(keyOf(value));
+  const alreadyPicked = game.used.includes(keyOf(name));
 
-        item.textContent = person
-          ? value + " · " + groupLabel(person.group)
-          : value;
+  const warning = alreadyPicked
+    ? "\n\nThis person has already picked someone. Removing them may leave another person without a valid name to draw."
+    : "";
 
-        return item;
-      });
+  const confirmed = window.confirm(
+    'Remove "' + name + '" from the participant list?\n\n' +
+    "Past draw history will be kept." +
+    warning
+  );
 
-      $(id).replaceChildren(...items);
-    }
+  if (!confirmed) return;
 
-    // New list showing who picked whom
-    const historyItems = game.drawHistory.map(record => {
-      const item = document.createElement("li");
+  busy = true;
+  button.disabled = true;
 
-      item.textContent =
-        record.picker +
-        " → " +
-        record.selected +
-        " (" +
-        groupLabel(record.group) +
-        ")";
+  $("adminMessage").textContent = "Removing " + name + "…";
 
-      return item;
-    });
+  try {
+    const result = await removeName(name);
 
-    if (!historyItems.length) {
-      const empty = document.createElement("li");
-      empty.textContent = "No recorded draws yet.";
-      historyItems.push(empty);
-    }
-
-    $("drawHistoryList").replaceChildren(...historyItems);
+    $("adminMessage").textContent = result.alreadyPicked
+      ? name +
+        " was removed. Because they already drew, another person may have no valid name left."
+      : name + " was removed.";
+  } catch (error) {
+    $("adminMessage").textContent =
+      error.message || "Could not remove the name.";
+  } finally {
+    busy = false;
+    renderLists();
+    tick();
   }
+}
+
+function renderLists() {
+  // Remaining names with individual Remove buttons.
+  const remainingItems = game.queue.map(name => {
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    const button = document.createElement("button");
+
+    const person = findPicker(keyOf(name));
+
+    label.textContent = person
+      ? name + " · " + groupLabel(person.group)
+      : name;
+
+    button.type = "button";
+    button.className = "remove-name";
+    button.textContent = "Remove";
+    button.setAttribute("aria-label", "Remove " + name);
+
+    button.onclick = () => handleRemove(name, button);
+
+    item.append(label, button);
+
+    return item;
+  });
+
+  if (!remainingItems.length) {
+    const item = document.createElement("li");
+    item.textContent = "—";
+    remainingItems.push(item);
+  }
+
+  $("waitingList").replaceChildren(...remainingItems);
+
+  // Existing Drawn list.
+  const drawnItems = (
+    game.picked.length ? game.picked : ["—"]
+  ).map(name => {
+    const item = document.createElement("li");
+    const person = findPicker(keyOf(name));
+
+    item.textContent = person
+      ? name + " · " + groupLabel(person.group)
+      : name;
+
+    return item;
+  });
+
+  $("drawnList").replaceChildren(...drawnItems);
+
+  // Existing Who picked whom list.
+  const historyItems = game.drawHistory.map(record => {
+    const item = document.createElement("li");
+
+    item.textContent =
+      record.picker +
+      " → " +
+      record.selected +
+      " (" +
+      groupLabel(record.group) +
+      ")";
+
+    return item;
+  });
+
+  if (!historyItems.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "No recorded draws yet.";
+    historyItems.push(empty);
+  }
+
+  $("drawHistoryList").replaceChildren(...historyItems);
+}
 
   $("admin").onclick = () => {
     renderLists();

@@ -358,6 +358,60 @@ export async function addNames(values, group) {
   });
 }
 
+export async function removeName(name) {
+  const targetKey = keyOf(name);
+
+  if (!targetKey) {
+    throw gameError("Invalid name.", "invalid-name");
+  }
+
+  return changeGame(game => {
+    const matches = game.queue.filter(
+      item => keyOf(item) === targetKey
+    );
+
+    if (!matches.length) {
+      return {
+        error: gameError(
+          "This name is no longer in Remaining. Please refresh and try again.",
+          "not-remaining"
+        )
+      };
+    }
+
+    // Stop if the database contains conflicting duplicate records.
+    if (
+      matches.length !== 1 ||
+      game.picked.some(item => keyOf(item) === targetKey)
+    ) {
+      return {
+        error: gameError(
+          "This name has conflicting records. Check the draw list before removing it.",
+          "conflicting-records"
+        )
+      };
+    }
+
+    // Remove the name from the remaining draw list.
+    game.queue = game.queue.filter(
+      item => keyOf(item) !== targetKey
+    );
+
+    // Remove the person from the picker dropdown.
+    game.roster = game.roster.filter(
+      person => keyOf(person.name) !== targetKey
+    );
+
+    // Previous picks and draw history remain recorded.
+    return {
+      output: {
+        removed: matches[0],
+        alreadyPicked: game.used.includes(targetKey)
+      }
+    };
+  });
+}
+
 export async function resetGame() {
   return changeGame((game, now) => {
     if (game.turn && Number(game.turn.nextAt) > now) {
